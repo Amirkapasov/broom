@@ -56,6 +56,22 @@ struct MenuView: View {
         VStack(spacing: 8) {
             TidyButton(title: "Clean up Desktop", symbol: "menubar.dock.rectangle", folder: state.desktop)
             TidyButton(title: "Clean up Downloads", symbol: "arrow.down.circle", folder: state.downloads)
+            ForEach(state.customFolders, id: \.self) { url in
+                TidyButton(title: "Clean up \(url.lastPathComponent)", symbol: "folder", folder: url, compact: true)
+                    .contextMenu {
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                        Button("Forget This Folder") { state.forget(url) }
+                    }
+            }
+            Button {
+                state.chooseFolderToClean()
+            } label: {
+                Label("Clean up another folder…", systemImage: "folder.badge.plus")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.borderless)
+            .font(.callout)
+            .foregroundStyle(Color.accentColor)
             Button {
                 state.findDuplicates()
             } label: {
@@ -78,7 +94,29 @@ struct MenuView: View {
                 .toggleStyle(.checkbox)
                 .font(.caption)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            autoTidyRow
         }
+    }
+
+    private var autoTidyRow: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Toggle("Auto-tidy files untouched for", isOn: $state.autoTidy)
+                    .toggleStyle(.checkbox)
+                Picker("", selection: $state.autoTidyDays) {
+                    ForEach(AppState.autoTidyChoices, id: \.days) { Text($0.label).tag($0.days) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .controlSize(.small)
+            }
+            .font(.caption)
+            Text(state.lastAutoTidy ?? "Desktop and Downloads, checked every hour. Folders are never moved.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 20)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Screenshot names
@@ -163,6 +201,8 @@ struct TidyButton: View {
     let title: String
     let symbol: String
     let folder: URL
+    /// Smaller button for folders the user added.
+    var compact = false
 
     var body: some View {
         let count = state.messCount(in: folder)
@@ -181,7 +221,7 @@ struct TidyButton: View {
         }
         .buttonStyle(.borderedProminent)
         .tint(count == 0 ? .gray : .accentColor)
-        .controlSize(.large)
+        .controlSize(compact ? .regular : .large)
         .disabled(count == 0)
     }
 }

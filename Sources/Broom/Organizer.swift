@@ -113,6 +113,12 @@ enum Organizer {
         return isProject ? .codeProject : nil
     }
 
+    /// When an item was last "touched": put into this folder or edited, whichever is later.
+    /// A file downloaded yesterday counts as new even if it was created years ago.
+    static func idleSince(_ values: URLResourceValues?) -> Date {
+        [values?.addedToDirectoryDate, values?.contentModificationDate].compactMap { $0 }.max() ?? .distantPast
+    }
+
     /// Files still downloading or being written — never touch these.
     private static let inProgressExtensions: Set<String> = ["crdownload", "download", "part", "partial", "tmp", "opdownload"]
 
@@ -122,9 +128,12 @@ enum Organizer {
     }
 
     /// The plan, plus the folders that stay put and why (only listed when folders are being moved).
-    static func survey(folder: URL, includeFolders: Bool) -> (moves: [PlannedMove], kept: [KeptFolder]) {
+    /// `olderThan` limits it to items left untouched for at least that long (used by auto-tidy).
+    static func survey(folder: URL, includeFolders: Bool, olderThan: TimeInterval? = nil,
+                       now: Date = Date()) -> (moves: [PlannedMove], kept: [KeptFolder]) {
         var kept: [KeptFolder] = []
-        let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .contentModificationDateKey, .isAliasFileKey, .isSymbolicLinkKey]
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .contentModificationDateKey, .isAliasFileKey,
+                                      .isSymbolicLinkKey, .addedToDirectoryDateKey]
         let items = (try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles]
         )) ?? []
@@ -136,7 +145,8 @@ enum Organizer {
             let values = try? url.resourceValues(forKeys: Set(keys))
             // Leave shortcuts and very fresh files (likely still being saved) alone.
             if values?.isAliasFile == true || values?.isSymbolicLink == true { return nil }
-            if let modified = values?.contentModificationDate, Date().timeIntervalSince(modified) < 30 { return nil }
+            if let modified = values?.contentModificationDate, now.timeIntervalSince(modified) < 30 { return nil }
+            if let olderThan, now.timeIntervalSince(idleSince(values)) < olderThan { return nil }
 
             if values?.isDirectory == true {
                 if values?.isPackage == true { return nil } // .app bundles and similar

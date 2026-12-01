@@ -219,3 +219,63 @@ struct NamingTests {
         #expect(Namer.heuristicSlug(for: content) == "how-to-train-your-neural-network")
     }
 }
+
+@Suite("Auto-tidy")
+@MainActor
+struct AutoTidyTests {
+    let week: TimeInterval = 7 * 86_400
+
+    @Test func ageFilterUsesTheLatestTouch() throws {
+        let box = try Sandbox()
+        try box.file("old.pdf")   // edited days ago, but added to this folder just now
+        let inEightDays = Date(timeIntervalSinceNow: 8 * 86_400)
+        #expect(Organizer.survey(folder: box.root, includeFolders: false, olderThan: week).moves.isEmpty)
+        #expect(Organizer.survey(folder: box.root, includeFolders: false, olderThan: week, now: inEightDays).moves.count == 1)
+        #expect(Organizer.survey(folder: box.root, includeFolders: false, olderThan: 30 * 86_400, now: inEightDays).moves.isEmpty)
+    }
+
+    @Test func movesOldFilesNeverFoldersAndUndoesAsOneBatch() throws {
+        let box = try Sandbox()
+        try box.file("Desktop/old-report.pdf")
+        try box.file("Desktop/old-photo.jpg")
+        try box.file("Downloads/old-setup.dmg")
+        try box.folder("Desktop/Projects")
+        let state = AppState(home: box.root, screenshotFolder: box.root.appendingPathComponent("Desktop"),
+                             watch: false, persistsHistory: false)
+        defer { state.autoTidy = false }
+        state.autoTidyDays = 7
+        state.autoTidy = true                          // runs once right away: nothing is a week old yet
+        #expect(box.exists("Desktop/old-report.pdf"))
+
+        let moved = state.runAutoTidy(now: Date(timeIntervalSinceNow: 8 * 86_400))
+        #expect(moved == 3)
+        #expect(box.exists("Desktop/Projects"))
+        #expect(!box.exists("Desktop/old-report.pdf"))
+        #expect(state.lastBatchSize == 3)
+
+        state.undoLastBatch()
+        #expect(box.exists("Desktop/old-report.pdf") && box.exists("Desktop/old-photo.jpg") && box.exists("Downloads/old-setup.dmg"))
+    }
+
+    @Test func doesNothingWhenOff() throws {
+        let box = try Sandbox()
+        try box.file("Desktop/old.pdf")
+        let state = AppState(home: box.root, screenshotFolder: box.root.appendingPathComponent("Desktop"),
+                             watch: false, persistsHistory: false)
+        state.autoTidy = false
+        #expect(state.runAutoTidy(now: Date(timeIntervalSinceNow: 90 * 86_400)) == 0)
+        #expect(box.exists("Desktop/old.pdf"))
+    }
+
+    @Test func refusesSystemAndHomeFolders() throws {
+        let box = try Sandbox()
+        let state = AppState(home: box.root, screenshotFolder: box.root, watch: false, persistsHistory: false)
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        for path in ["/", "/System", "/System/Library", "/Applications", "/Users", home.path, home.path + "/Library/Caches"] {
+            #expect(state.isProtected(URL(fileURLWithPath: path)), "\(path) should be protected")
+        }
+        for path in [home.path + "/Documents", home.path + "/Desktop", "/Volumes/USB"] {
+            #expect(!state.isProtected(URL(fileURLWithPath: path)), "\(path) should be allowed")
+        }
+    }
+}

@@ -135,7 +135,7 @@ struct Built {
 
 @MainActor
 func buildPanels(home: URL) -> Built {
-    let state = AppState(home: home, screenshotFolder: home.appendingPathComponent("Desktop"), watch: false)
+    let state = AppState(home: home, screenshotFolder: home.appendingPathComponent("Desktop"), watch: false, persistsHistory: false)
     state.history = []
     var panels: [PanelKind: NSImage] = [:]
     let desk = state.desktop

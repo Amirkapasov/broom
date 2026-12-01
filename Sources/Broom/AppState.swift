@@ -13,7 +13,9 @@ struct Suggestion: Identifiable, Hashable {
 @MainActor
 final class AppState: ObservableObject {
     @Published var suggestions: [Suggestion] = []
-    @Published var history: [RenameRecord] = HistoryStore.load()
+    @Published var history: [RenameRecord] = []
+    /// False for tests and the demo renderer, so they never touch the user's real undo history.
+    let persistsHistory: Bool
     @Published var lastError: String?
     @Published var autoRename = UserDefaults.standard.bool(forKey: "autoRename") {
         didSet { UserDefaults.standard.set(autoRename, forKey: "autoRename") }
@@ -32,6 +34,27 @@ final class AppState: ObservableObject {
     let desktop: URL
     let downloads: URL
 
+    // Auto-tidy: every hour, move files untouched for `autoTidyDays` out of Desktop and Downloads.
+    @Published var autoTidy = UserDefaults.standard.bool(forKey: "autoTidy") {
+        didSet {
+            UserDefaults.standard.set(autoTidy, forKey: "autoTidy")
+            if autoTidy { Notifier.requestPermission(); runAutoTidy() }
+        }
+    }
+    @Published var autoTidyDays = UserDefaults.standard.object(forKey: "autoTidyDays") as? Int ?? 7 {
+        didSet { UserDefaults.standard.set(autoTidyDays, forKey: "autoTidyDays") }
+    }
+    /// e.g. "Last auto-tidy: 12 files, 10:41"
+    @Published var lastAutoTidy: String?
+    var autoTidyTimer: Timer?
+
+    /// Extra folders the user picked to clean up, shown as their own buttons (most recent first).
+    @Published var customFolders: [URL] = (UserDefaults.standard.stringArray(forKey: "customFolders") ?? [])
+        .map { URL(fileURLWithPath: $0, isDirectory: true) }
+        .filter { FileManager.default.fileExists(atPath: $0.path) } {
+        didSet { UserDefaults.standard.set(customFolders.map(\.path), forKey: "customFolders") }
+    }
+
     let folder: URL
     let aiStatus = Namer.aiStatus
 
@@ -44,7 +67,10 @@ final class AppState: ObservableObject {
     /// `home` and `screenshotFolder` can point elsewhere (used to render the demo on a fake Desktop).
     init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
          screenshotFolder: URL = Screenshots.folder,
-         watch: Bool = true) {
+         watch: Bool = true,
+         persistsHistory: Bool = true) {
+        self.persistsHistory = persistsHistory
+        history = persistsHistory ? HistoryStore.load() : []
         desktop = home.appendingPathComponent("Desktop", isDirectory: true)
         downloads = home.appendingPathComponent("Downloads", isDirectory: true)
         folder = screenshotFolder
@@ -53,6 +79,7 @@ final class AppState: ObservableObject {
             watcher = FolderWatcher(folder: folder) { [weak self] in
                 Task { @MainActor in self?.checkForNewScreenshots() }
             }
+            startAutoTidyTimer()
         }
     }
 
@@ -108,7 +135,7 @@ final class AppState: ObservableObject {
             var record = try Renamer.rename(suggestion.url, to: suggestion.proposedName)
             record.batch = currentRenameBatch
             history.insert(record, at: 0)
-            HistoryStore.save(history)
+            saveHistory()
             known.insert(record.to)
             suggestions.removeAll { $0.id == suggestion.id }
         } catch {
@@ -148,7 +175,7 @@ final class AppState: ObservableObject {
                 failed.append(record.to.lastPathComponent)
             }
         }
-        HistoryStore.save(history)
+        saveHistory()
         Organizer.removeEmptyFolders(around: records)
         if !failed.isEmpty {
             lastError = "Couldn't put back: \(failed.prefix(3).joined(separator: ", "))\(failed.count > 3 ? "…" : "")"
@@ -170,6 +197,10 @@ final class AppState: ObservableObject {
     var lastBatchSize: Int {
         guard let id = history.first?.batch else { return history.isEmpty ? 0 : 1 }
         return history.filter { $0.batch == id }.count
+    }
+
+    func saveHistory() {
+        if persistsHistory { HistoryStore.save(history) }
     }
 
     // MARK: - Open at login
@@ -199,7 +230,7 @@ final class AppState: ObservableObject {
     func findDuplicates() {
         isScanningDuplicates = true
         duplicatesMessage = nil
-        let folders = [desktop, downloads]
+        let folders = [desktop, downloads] + customFolders
         Task {
             let groups = await Task.detached(priority: .userInitiated) { Duplicates.scan(folders: folders) }.value
             duplicateGroups = groups
@@ -225,7 +256,7 @@ final class AppState: ObservableObject {
                 failed.append(url.lastPathComponent)
             }
         }
-        HistoryStore.save(history)
+        saveHistory()
         let freed = ByteCountFormatter.string(fromByteCount: duplicateBytes, countStyle: .file)
         duplicatesMessage = failed.isEmpty ? "Freed \(freed) 🎉" : "Couldn't move \(failed.count) file(s) to Trash"
         duplicateGroups = []
@@ -277,7 +308,7 @@ final class AppState: ObservableObject {
             var r = record; r.batch = batch; return r
         }
         history.insert(contentsOf: stamped.reversed(), at: 0)
-        HistoryStore.save(history)
+        saveHistory()
         // Files moved away are no longer "screenshots waiting for a name" here.
         suggestions.removeAll { s in moves.contains { $0.url == s.url } }
         if !errors.isEmpty {

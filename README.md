@@ -37,6 +37,8 @@ Didn't like it? **Undo** puts every file back where it was.
 ## Features
 
 - 🧹 **One-click cleanup** for Desktop and Downloads, all collected into a single folder
+- 📁 **Any folder**: "Clean up another folder…" works on Documents, a USB drive, anything (Broom refuses system and home folders). Picked folders stay in the menu as their own buttons
+- ⏰ **Auto-tidy**: every hour, files untouched for a day, a week or a month leave Desktop and Downloads on their own. Folders are never moved, you get a notification, and undo still works
 - 👀 **Preview first**: see what goes where, untick any category, then tidy
 - 🗑️ **Find duplicates**: exact copies (`report (1).pdf`, `video (2).mp4`…) matched byte for byte, shows how much space you get back, moves extras to the Trash
 - ↩️ **Undo** the whole cleanup (or duplicate removal) in one click
@@ -92,8 +94,8 @@ swift run Broom --suggest ~/Desktop/Screenshot*.png
 
 - [ ] Sort by meaning, not just type (e.g. "Study", "Taxes", "Travel") with the on-device model
 - [ ] Rename PDFs and documents
-- [ ] Auto-clean on a schedule
-- [ ] Custom folders to watch
+- [x] Auto-clean on a schedule
+- [x] Custom folders
 - [ ] Homebrew cask, signed and notarized release
 - [x] Launch at login
 
