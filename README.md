@@ -46,6 +46,18 @@ Didn't like it? **Undo** puts every file back where it was.
 
 > Requires macOS 26 (Tahoe) on Apple Silicon. Smarter names need Apple Intelligence turned on (System Settings → Apple Intelligence & Siri).
 
+**Download**
+
+1. Download **[Broom.zip](https://github.com/Amirkapasov/broom/releases/latest/download/Broom.zip)** from the [latest release](https://github.com/Amirkapasov/broom/releases/latest).
+2. Unzip it and drag **Broom.app** into **Applications**.
+3. Broom isn't signed with a paid Apple Developer ID yet, so macOS blocks it the first time. Allow it once, either way:
+   - Open Broom, close the warning, then go to **System Settings → Privacy & Security** and click **Open Anyway**, or
+   - run this in Terminal:
+     ```bash
+     xattr -dr com.apple.quarantine /Applications/Broom.app
+     ```
+4. Look for ✨ in your menu bar.
+
 **Build from source**
 
 ```bash
@@ -55,7 +67,7 @@ cd broom
 open build/Broom.app
 ```
 
-Homebrew cask and a signed download are coming soon.
+A signed, notarized build and a Homebrew cask are coming soon.
 
 ## Try it from the terminal
 
