@@ -6,7 +6,7 @@
 Sorts your Desktop and Downloads into folders, and names your screenshots by what's in them.
 AI runs 100% on your Mac. No API key. No cloud. Free and open source.
 
-<!-- TODO: demo.gif here: messy Desktop → one click → clean -->
+<img src="docs/demo.gif" alt="Broom demo: a messy Desktop cleaned up in one click, then duplicates removed" width="800">
 
 </div>
 

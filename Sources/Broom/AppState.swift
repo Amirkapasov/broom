@@ -26,10 +26,10 @@ final class AppState: ObservableObject {
         didSet { UserDefaults.standard.set(includeFolders, forKey: "includeFolders") }
     }
 
-    let desktop = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop", isDirectory: true)
-    let downloads = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads", isDirectory: true)
+    let desktop: URL
+    let downloads: URL
 
-    let folder = Screenshots.folder
+    let folder: URL
     let aiStatus = Namer.aiStatus
 
     private var watcher: FolderWatcher?
@@ -38,10 +38,18 @@ final class AppState: ObservableObject {
 
     var pendingCount: Int { suggestions.filter { !$0.isAnalyzing }.count }
 
-    init() {
+    /// `home` and `screenshotFolder` can point elsewhere (used to render the demo on a fake Desktop).
+    init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
+         screenshotFolder: URL = Screenshots.folder,
+         watch: Bool = true) {
+        desktop = home.appendingPathComponent("Desktop", isDirectory: true)
+        downloads = home.appendingPathComponent("Downloads", isDirectory: true)
+        folder = screenshotFolder
         known = Set(Screenshots.list(in: folder))
-        watcher = FolderWatcher(folder: folder) { [weak self] in
-            Task { @MainActor in self?.checkForNewScreenshots() }
+        if watch {
+            watcher = FolderWatcher(folder: folder) { [weak self] in
+                Task { @MainActor in self?.checkForNewScreenshots() }
+            }
         }
     }
 

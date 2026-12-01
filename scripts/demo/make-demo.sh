@@ -1,0 +1,27 @@
+#!/bin/bash
+# Rebuilds docs/demo.gif (English) and a vertical 1080x1920 promo video (Russian captions).
+# Uses a fake home folder: your real Desktop and Downloads are never touched.
+# Usage: ./scripts/demo/make-demo.sh [vertical-output.mp4]
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+WORK="$(mktemp -d)"
+VERTICAL_OUT="${1:-build/broom-vertical.mp4}"
+mkdir -p build docs
+
+# The demo renderer reuses the app's code (everything except the app's entry point).
+swiftc -O -o "$WORK/demo" scripts/demo/*.swift $(ls Sources/Broom/*.swift | grep -v '/main.swift$')
+
+# Blue accent = default macOS look, regardless of this Mac's accent color setting.
+"$WORK/demo" gif "$WORK/en" -AppleLanguages '(en)' -AppleLocale en_US -AppleAccentColor 4
+ffmpeg -loglevel error -y -framerate 30 -i "$WORK/en/frames/%04d.png" \
+  -vf "fps=15,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=200:stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle" \
+  docs/demo.gif
+
+"$WORK/demo" vertical "$WORK/ru" -AppleLanguages '(ru)' -AppleLocale ru_RU -AppleAccentColor 4
+ffmpeg -loglevel error -y -framerate 30 -i "$WORK/ru/frames/%04d.png" \
+  -vf "scale=1080:1920:flags=lanczos,format=yuv420p" -c:v libx264 -preset slow -crf 17 -movflags +faststart \
+  "$VERTICAL_OUT"
+
+rm -rf "$WORK"
+echo "Wrote docs/demo.gif and $VERTICAL_OUT"
