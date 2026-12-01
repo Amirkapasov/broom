@@ -127,6 +127,10 @@ struct Built {
     var before: [(name: String, icon: NSImage, isFolder: Bool)]
     var tidiedIcon: NSImage
     var freed: String
+    /// Real tidy result per category (folder name, file count), biggest first.
+    var categories: [(name: String, count: Int)] = []
+    /// Copies the duplicate finder sends to the Trash.
+    var duplicateNames: [String] = []
 }
 
 @MainActor
@@ -148,6 +152,9 @@ func buildPanels(home: URL) -> Built {
 
     state.planTidy(desk)
     let tidyCount = state.tidySelectedCount
+    let categories = state.tidyGroups
+        .map { (name: $0.category.folderName, count: $0.moves.count) }
+        .sorted { $0.count > $1.count }
     panels[.preview] = snapshot(PanelChrome(state: state))
 
     // Do the real move (on the fake Desktop), but keep the user's real history file untouched.
@@ -161,12 +168,14 @@ func buildPanels(home: URL) -> Built {
 
     state.duplicateGroups = Duplicates.scan(folders: [state.desktop, state.downloads])
     let freed = ByteCountFormatter.string(fromByteCount: state.duplicateBytes, countStyle: .file)
+    let duplicateNames = state.duplicateGroups.flatMap(\.extras).map(\.lastPathComponent)
     panels[.dupes] = snapshot(PanelChrome(state: state))
 
     state.duplicateGroups = []
     state.duplicatesMessage = "Freed \(freed) 🎉"
     panels[.main3] = snapshot(PanelChrome(state: state))
-    return Built(panels: panels, tidyCount: tidyCount, before: before, tidiedIcon: tidiedIcon, freed: freed)
+    return Built(panels: panels, tidyCount: tidyCount, before: before, tidiedIcon: tidiedIcon, freed: freed,
+                 categories: categories, duplicateNames: duplicateNames)
 }
 
 // MARK: - Main

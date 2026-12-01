@@ -142,7 +142,7 @@ func renderVideo(built: Built, home: URL) {
     let sparkleCenter = CGPoint(x: sparkleRect.midX, y: sparkleRect.midY)
 
     // In the vertical cut the menu hangs a bit further left, clear of TikTok's right-side buttons.
-    let panelInset: CGFloat = mode == "vertical" ? 130 : 10
+    let panelInset: CGFloat = mode == "gif" ? 10 : 130
     func panelOrigin(_ image: NSImage) -> CGPoint { CGPoint(x: W - panelInset - image.size.width, y: menuBarH + 6) }
     func target(_ kind: PanelKind) -> CGPoint {
         let o = panelOrigin(built.panels[kind]!)
@@ -324,16 +324,24 @@ func renderVideo(built: Built, home: URL) {
         }
     }
 
+    // Editorial cut (style from the talking-head-edit-style skill) lives in Editorial.swift.
+    if mode == "editorial" || mode == "storyboard" {
+        renderEditorial(built: built, scene: { scene($0, gifCaption: false) }, storyboardOnly: mode == "storyboard")
+        return
+    }
+
     let framesDir = outDir.appendingPathComponent("frames", isDirectory: true)
     try? FileManager.default.removeItem(at: framesDir)
     try! FileManager.default.createDirectory(at: framesDir, withIntermediateDirectories: true)
 
+    // Both cuts use the same camera / hits / captions; they differ only in frame shape and layout.
     let vertical = mode == "vertical"
-    let VW: CGFloat = 540, VH: CGFloat = 960
+    let VW: CGFloat = vertical ? 540 : W, VH: CGFloat = vertical ? 960 : H
+    let aspect = VH / VW
     let endH = vertical ? endCard(width: VW, height: VH, vertical: true) : endCard(width: W, height: H, vertical: false)
     let endImage = NSImage(size: endH.size); endImage.addRepresentation(endH)
 
-    // MARK: Vertical cut (TikTok / Reels)
+    // MARK: Camera cut (TikTok / Reels vertical, README GIF horizontal)
     // One accent colour, a camera that never stops moving, punch-ins on clicks,
     // and two hits: the folder landing and the freed-space number.
     let accent = NSColor(red: 1, green: 0.84, blue: 0.24, alpha: 1)
@@ -348,7 +356,7 @@ func renderVideo(built: Built, home: URL) {
     }
 
     struct Cam { let t: Double; let x: CGFloat; let y: CGFloat; let w: CGFloat }
-    let cams: [Cam] = [
+    let cams: [Cam] = vertical ? [
         Cam(t: 0, x: 1060, y: 400, w: 450), Cam(t: 2.25, x: 1060, y: 400, w: 418),      // slow push on the mess
         Cam(t: 2.7, x: 965, y: 365, w: 420), Cam(t: 3.45, x: 965, y: 365, w: 410),      // punch-in: menu opens
         Cam(t: 3.8, x: 990, y: 400, w: 450), Cam(t: 5.25, x: 990, y: 400, w: 440),      // preview (keep Tidy clear of TikTok's buttons)
@@ -356,6 +364,14 @@ func renderVideo(built: Built, home: URL) {
         Cam(t: 7.7, x: 1080, y: 390, w: 440), Cam(t: 8.25, x: 1070, y: 390, w: 450),     // breathe out: clean desktop
         Cam(t: 8.7, x: 965, y: 365, w: 420), Cam(t: 9.3, x: 965, y: 365, w: 410),        // menu again
         Cam(t: 9.7, x: 990, y: 400, w: 450), Cam(t: T.total, x: 990, y: 400, w: 440),    // duplicates
+    ] : [
+        Cam(t: 0, x: 640, y: 400, w: 1280), Cam(t: 2.25, x: 760, y: 380, w: 1150),       // slow push on the mess
+        Cam(t: 2.7, x: 830, y: 282, w: 900), Cam(t: 3.45, x: 830, y: 276, w: 880),       // punch-in: menu opens
+        Cam(t: 3.8, x: 780, y: 313, w: 1000), Cam(t: 5.25, x: 790, y: 313, w: 980),      // preview
+        Cam(t: 5.7, x: 980, y: 260, w: 860), Cam(t: landing, x: 1000, y: 250, w: 780),   // follow icons into the folder
+        Cam(t: 7.7, x: 640, y: 400, w: 1280), Cam(t: 8.25, x: 660, y: 390, w: 1240),     // breathe out: clean desktop
+        Cam(t: 8.7, x: 830, y: 282, w: 900), Cam(t: 9.3, x: 830, y: 276, w: 880),        // menu again
+        Cam(t: 9.7, x: 805, y: 300, w: 950), Cam(t: T.total, x: 810, y: 300, w: 930),    // duplicates
     ]
     func camera(_ t: Double) -> CGRect {
         var a = cams.last!, b = cams.last!
@@ -363,7 +379,7 @@ func renderVideo(built: Built, home: URL) {
         let k = CGFloat(a.t == b.t ? 0 : easeInOut(progress(t, a.t, b.t)))
         let w = a.w + (b.w - a.w) * k
         var x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k
-        let h = w * 16 / 9
+        let h = w * aspect
         if t >= landing && t < landing + 0.25 {                    // camera shake on the hit
             let d = CGFloat(1 - progress(t, landing, landing + 0.25))
             x += CGFloat(sin(t * 95)) * 5 * d
@@ -374,7 +390,7 @@ func renderVideo(built: Built, home: URL) {
         return CGRect(x: x - w / 2, y: y - h / 2, width: w, height: h)
     }
 
-    // (start, end, small line, BIG line). Kept between 13% and 75% of the height: TikTok's UI covers the rest.
+    // (start, end, small line, BIG line).
     let vCaptions: [(Double, Double, String, String)] = ru ? [
         (-0.2, T.clickMenu1, "это твой рабочий стол? 😩", "28 ФАЙЛОВ"),
         (T.clickMenu1, T.clickTidyButton, "одна кнопка в", "BROOM 🧹"),
@@ -383,9 +399,16 @@ func renderVideo(built: Built, home: URL) {
     ] : [
         (-0.2, T.clickMenu1, "is this your Desktop? 😩", "28 FILES"),
         (T.clickMenu1, T.clickTidyButton, "one click in", "BROOM 🧹"),
-        (landing, T.clickMenu2, "sorted by type", "1 FOLDER ✨"),
+        (landing, T.clickMenu2, "sorted into one folder", "1 FOLDER ✨"),
         (T.clickMenu2, T.clickTrash, "it also finds", "DUPLICATES"),
     ]
+
+    // Caption block: vertical keeps it between 13% and 75% of the height (TikTok's UI covers the rest);
+    // horizontal puts it low and centred.
+    struct CaptionLayout { let plate: CGRect; let smallY: CGFloat; let bigY: CGFloat; let small: CGFloat; let big: CGFloat }
+    let layout = vertical
+        ? CaptionLayout(plate: CGRect(x: 22, y: 586, width: VW * 0.92 - 44, height: 126), smallY: 592, bigY: 622, small: 23, big: 66)
+        : CaptionLayout(plate: CGRect(x: (W - 560) / 2, y: 616, width: 560, height: 140), smallY: 624, bigY: 656, small: 26, big: 74)
 
     /// Draws `body` scaled around `center` (for pop-in animations).
     func scaled(_ s: CGFloat, around center: CGPoint, _ body: () -> Void) {
@@ -404,7 +427,7 @@ func renderVideo(built: Built, home: URL) {
         CGRect(x: 0, y: 0, width: VW, height: VH).fill()
     }
 
-    func verticalFrame(_ t: Double, endAlpha: CGFloat) -> NSBitmapImageRep {
+    func cutFrame(_ t: Double, endAlpha: CGFloat) -> NSBitmapImageRep {
         let showNumber = t >= numberIn && endAlpha < 1
         let frame = (endAlpha >= 1 || showNumber) ? nil : scene(t, gifCaption: false)
         return withCanvas(width: VW, height: VH) {
@@ -414,25 +437,24 @@ func renderVideo(built: Built, home: URL) {
                                                               width: cam.width * 2, height: cam.height * 2))!
                 draw(NSImage(cgImage: crop, size: cam.size), in: CGRect(x: 0, y: 0, width: VW, height: VH))
 
-                // Darken the lower half a little so captions always read.
+                // Darken the lower part a little so captions always read.
                 let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [
                     NSColor.black.withAlphaComponent(0).cgColor, NSColor.black.withAlphaComponent(0.55).cgColor,
                 ] as CFArray, locations: [0, 1])!
                 NSGraphicsContext.current!.cgContext.drawLinearGradient(
-                    g, start: CGPoint(x: 0, y: 470), end: CGPoint(x: 0, y: VH), options: [.drawsAfterEndLocation])
+                    g, start: CGPoint(x: 0, y: VH * 0.49), end: CGPoint(x: 0, y: VH), options: [.drawsAfterEndLocation])
 
                 for (start, end, small, big) in vCaptions where t >= start && t < end {
                     let k = easeInOut(progress(t, start, start + 0.18))
-                    let center = CGPoint(x: VW * 0.46, y: 650)
-                    scaled(1 + 0.3 * CGFloat(1 - k), around: center) {
+                    let plate = layout.plate
+                    scaled(1 + 0.3 * CGFloat(1 - k), around: CGPoint(x: plate.midX, y: plate.midY)) {
                         // Plate under the caption: a busy background needs a calm text block.
                         NSColor.black.withAlphaComponent(0.72 * CGFloat(k)).setFill()
-                        NSBezierPath(roundedRect: CGRect(x: 22, y: 586, width: VW * 0.92 - 44, height: 126),
-                                     xRadius: 20, yRadius: 20).fill()
-                        drawText(small, in: CGRect(x: 30, y: 592, width: VW * 0.92 - 60, height: 36),
-                                 size: 23, weight: .semibold, color: .white.withAlphaComponent(CGFloat(k)), shadow: true)
-                        drawText(big, in: CGRect(x: 20, y: 622, width: VW * 0.92 - 40, height: 90),
-                                 size: 66, weight: .black, color: accent.withAlphaComponent(CGFloat(k)),
+                        NSBezierPath(roundedRect: plate, xRadius: 20, yRadius: 20).fill()
+                        drawText(small, in: CGRect(x: plate.minX + 8, y: layout.smallY, width: plate.width - 16, height: layout.small * 1.6),
+                                 size: layout.small, weight: .semibold, color: .white.withAlphaComponent(CGFloat(k)), shadow: true)
+                        drawText(big, in: CGRect(x: plate.minX, y: layout.bigY, width: plate.width, height: layout.big * 1.4),
+                                 size: layout.big, weight: .black, color: accent.withAlphaComponent(CGFloat(k)),
                                  shadow: true, condensed: true)
                     }
                 }
@@ -446,15 +468,20 @@ func renderVideo(built: Built, home: URL) {
                 let pop = t >= numberHit ? 1 + 0.35 * CGFloat(1 - easeInOut(progress(t, numberHit, numberHit + 0.18))) : 1
                 let shake = t >= numberHit && t < numberHit + 0.25
                     ? CGFloat(sin(t * 90)) * 6 * CGFloat(1 - progress(t, numberHit, numberHit + 0.25)) : 0
-                drawText(ru ? "освобождено" : "freed up", in: CGRect(x: 20, y: 330, width: VW * 0.92 - 40, height: 40),
-                         size: 26, weight: .semibold, color: .white.withAlphaComponent(0.65))
-                scaled(pop, around: CGPoint(x: VW * 0.46, y: 440)) {
-                    drawText(formatFreed(freedValue * count), in: CGRect(x: 10 + shake, y: 375, width: VW * 0.92 - 20, height: 140),
-                             size: 104, weight: .black, color: accent, condensed: true)
+                // Vertical: centred in the left 92% (clear of TikTok's buttons). Horizontal: centred.
+                let colW = vertical ? VW * 0.92 : VW
+                let mid = vertical ? CGFloat(440) : VH / 2
+                let numberSize: CGFloat = vertical ? 104 : 150
+                drawText(ru ? "освобождено" : "freed up", in: CGRect(x: 20, y: mid - numberSize * 1.05, width: colW - 40, height: 44),
+                         size: vertical ? 26 : 32, weight: .semibold, color: .white.withAlphaComponent(0.65))
+                scaled(pop, around: CGPoint(x: colW / 2, y: mid)) {
+                    drawText(formatFreed(freedValue * count),
+                             in: CGRect(x: 10 + shake, y: mid - numberSize * 0.62, width: colW - 20, height: numberSize * 1.35),
+                             size: numberSize, weight: .black, color: accent, condensed: true)
                 }
                 drawText(ru ? "дубликатов → в Корзину 🗑️" : "of duplicates → Trash 🗑️",
-                         in: CGRect(x: 20, y: 520, width: VW * 0.92 - 40, height: 40),
-                         size: 24, weight: .semibold, color: .white)
+                         in: CGRect(x: 20, y: mid + numberSize * 0.77, width: colW - 40, height: 44),
+                         size: vertical ? 24 : 30, weight: .semibold, color: .white)
                 flash(t, at: numberIn, strength: 0.5)
                 flash(t, at: numberHit, strength: 0.3)
             }
@@ -477,16 +504,7 @@ func renderVideo(built: Built, home: URL) {
     for f in 0..<total {
         let t = Double(f) / fps
         let endAlpha = CGFloat(progress(t, T.endFadeStart, T.endFadeEnd))
-        let rep: NSBitmapImageRep
-        if !vertical {
-            let frame = endAlpha >= 1 ? nil : scene(t, gifCaption: true)
-            rep = withCanvas(width: W, height: H) {
-                if let frame { draw(NSImage(cgImage: frame.cgImage!, size: NSSize(width: W, height: H)), in: CGRect(x: 0, y: 0, width: W, height: H)) }
-                if endAlpha > 0 { draw(endImage, in: CGRect(x: 0, y: 0, width: W, height: H), alpha: endAlpha) }
-            }
-        } else {
-            rep = verticalFrame(t, endAlpha: endAlpha)
-        }
+        let rep = cutFrame(t, endAlpha: endAlpha)
         savePNG(rep, framesDir.appendingPathComponent(String(format: "%04d.png", f)))
         if f % 60 == 0 { print("frame \(f)/\(total)") }
     }

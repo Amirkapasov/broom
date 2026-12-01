@@ -9,6 +9,12 @@ let package = Package(
             name: "Broom",
             path: "Sources/Broom",
             swiftSettings: [.swiftLanguageMode(.v5)]
-        )
+        ),
+        .testTarget(
+            name: "BroomTests",
+            dependencies: ["Broom"],
+            path: "Tests/BroomTests",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
     ]
 )

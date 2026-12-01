@@ -1,12 +1,14 @@
 <div align="center">
 
-# 🧹 Broom
+<img src="Resources/AppIcon.png" alt="Broom icon" width="128">
+
+# Broom
 
 **One click. Messy Desktop → clean.**
 Sorts your Desktop and Downloads into folders, and names your screenshots by what's in them.
 AI runs 100% on your Mac. No API key. No cloud. Free and open source.
 
-<img src="docs/demo.gif" alt="Broom demo: a messy Desktop cleaned up in one click, then duplicates removed" width="800">
+<img src="docs/demo.gif" alt="Broom demo: a messy Desktop cleaned up in one click, then duplicates removed" width="720">
 
 </div>
 
@@ -38,7 +40,8 @@ Didn't like it? **Undo** puts every file back where it was.
 - 👀 **Preview first**: see what goes where, untick any category, then tidy
 - 🗑️ **Find duplicates**: exact copies (`report (1).pdf`, `video (2).mp4`…) matched byte for byte, shows how much space you get back, moves extras to the Trash
 - ↩️ **Undo** the whole cleanup (or duplicate removal) in one click
-- 🛡️ **Safe by default**: your folders, apps, shortcuts, files still downloading and files saved in the last 30 seconds are left alone
+- 🛡️ **Safe by default**: your folders, apps, shortcuts, files still downloading and files saved in the last 30 seconds are left alone. Even with "Also move folders" on, code projects (anything with `.git`, `package.json`, `Package.swift`, an Xcode project…) stay where they are, and the preview tells you what was left in place
+- 🚀 **Open at login**, so it's always in your menu bar
 - 🧠 **Smart screenshot names**: `Screenshot … 10.01.11.png` → `apple-invoice-2026-12-02.png`, using Apple's on-device model (Apple Intelligence) or on-device OCR
 - 🌍 Folder names in your language (English, Russian)
 
@@ -92,7 +95,17 @@ swift run Broom --suggest ~/Desktop/Screenshot*.png
 - [ ] Auto-clean on a schedule
 - [ ] Custom folders to watch
 - [ ] Homebrew cask, signed and notarized release
-- [ ] Launch at login
+- [x] Launch at login
+
+## Development
+
+```bash
+swift build                 # build
+./scripts/test.sh           # run the tests (works with just the Command Line Tools)
+./scripts/bundle.sh         # build Broom.app into ./build
+swift scripts/icon/make-icon.swift   # redraw the app icon
+./scripts/demo/make-demo.sh          # re-render the demo GIF and promo video
+```
 
 ## Contributing
 

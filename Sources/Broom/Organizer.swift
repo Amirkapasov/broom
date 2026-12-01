@@ -11,20 +11,22 @@ enum Category: String, CaseIterable, Identifiable, Sendable {
     static let russian = Bundle.preferredLocalizations(from: ["en", "ru"], forPreferences: Locale.preferredLanguages).first == "ru"
 
     /// Folder name inside the tidy folder, in the user's language.
-    var folderName: String {
+    var folderName: String { folderName(russian: Self.russian) }
+
+    func folderName(russian: Bool) -> String {
         switch self {
-        case .screenshots: return Self.russian ? "Скриншоты" : "Screenshots"
-        case .images: return Self.russian ? "Изображения" : "Images"
-        case .videos: return Self.russian ? "Видео" : "Videos"
-        case .audio: return Self.russian ? "Аудио" : "Audio"
-        case .documents: return Self.russian ? "Документы" : "Documents"
-        case .spreadsheets: return Self.russian ? "Таблицы" : "Spreadsheets"
-        case .presentations: return Self.russian ? "Презентации" : "Presentations"
-        case .archives: return Self.russian ? "Архивы" : "Archives"
-        case .installers: return Self.russian ? "Установщики" : "Installers"
-        case .code: return Self.russian ? "Код" : "Code"
-        case .folders: return Self.russian ? "Папки" : "Folders"
-        case .other: return Self.russian ? "Другое" : "Other"
+        case .screenshots: return russian ? "Скриншоты" : "Screenshots"
+        case .images: return russian ? "Изображения" : "Images"
+        case .videos: return russian ? "Видео" : "Videos"
+        case .audio: return russian ? "Аудио" : "Audio"
+        case .documents: return russian ? "Документы" : "Documents"
+        case .spreadsheets: return russian ? "Таблицы" : "Spreadsheets"
+        case .presentations: return russian ? "Презентации" : "Presentations"
+        case .archives: return russian ? "Архивы" : "Archives"
+        case .installers: return russian ? "Установщики" : "Installers"
+        case .code: return russian ? "Код" : "Code"
+        case .folders: return russian ? "Папки" : "Folders"
+        case .other: return russian ? "Другое" : "Other"
         }
     }
 
@@ -70,10 +72,45 @@ struct PlannedMove: Identifiable, Hashable, Sendable {
     let category: Category
 }
 
+/// A folder Broom leaves where it is, even with "Also move folders" on.
+struct KeptFolder: Identifiable, Hashable, Sendable {
+    enum Reason: String, Sendable {
+        case codeProject = "code project"
+        case broomFolder = "Broom's own folder"
+    }
+    let id = UUID()
+    let url: URL
+    let reason: Reason
+}
+
 enum Organizer {
     /// The one folder everything gets collected into, e.g. ~/Desktop/Разобрано
     static var tidyFolderName: String {
         Category.russian ? "Разобрано" : "Tidied"
+    }
+
+    /// Every name Broom ever gives its own folders, in both languages. Moving these would nest
+    /// Broom's folders inside each other (e.g. Tidied/Folders/Documents).
+    static let ownFolderNames: Set<String> = Set(
+        ["Разобрано", "Tidied"] + Category.allCases.flatMap { [$0.folderName(russian: true), $0.folderName(russian: false)] }
+    )
+
+    /// Files that mark a folder as a code project. Moving a project breaks its paths, builds and git setup.
+    static let projectMarkers: Set<String> = [
+        ".git", ".hg", ".svn", "package.json", "Package.swift", "Cargo.toml", "go.mod", "pyproject.toml",
+        "requirements.txt", "setup.py", "Pipfile", "Gemfile", "pom.xml", "build.gradle", "build.gradle.kts",
+        "pubspec.yaml", "composer.json", "CMakeLists.txt", "Makefile", "node_modules", ".venv", "venv",
+    ]
+    static let projectSuffixes = [".xcodeproj", ".xcworkspace", ".sln", ".csproj"]
+
+    /// Why a folder must stay put, or nil if it can be moved.
+    static func keepReason(for folderURL: URL) -> KeptFolder.Reason? {
+        if ownFolderNames.contains(folderURL.lastPathComponent) { return .broomFolder }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folderURL.path)) ?? []
+        let isProject = names.contains { name in
+            projectMarkers.contains(name) || projectSuffixes.contains { name.hasSuffix($0) }
+        }
+        return isProject ? .codeProject : nil
     }
 
     /// Files still downloading or being written — never touch these.
@@ -81,14 +118,20 @@ enum Organizer {
 
     /// What tidying `folder` would do. Read-only.
     static func plan(folder: URL, includeFolders: Bool) -> [PlannedMove] {
+        survey(folder: folder, includeFolders: includeFolders).moves
+    }
+
+    /// The plan, plus the folders that stay put and why (only listed when folders are being moved).
+    static func survey(folder: URL, includeFolders: Bool) -> (moves: [PlannedMove], kept: [KeptFolder]) {
+        var kept: [KeptFolder] = []
         let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .contentModificationDateKey, .isAliasFileKey, .isSymbolicLinkKey]
         let items = (try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles]
         )) ?? []
 
-        return items.compactMap { url -> PlannedMove? in
+        let moves = items.compactMap { url -> PlannedMove? in
             let name = url.lastPathComponent
-            guard name != tidyFolderName,
+            guard !["Разобрано", "Tidied"].contains(name),
                   !inProgressExtensions.contains(url.pathExtension.lowercased()) else { return nil }
             let values = try? url.resourceValues(forKeys: Set(keys))
             // Leave shortcuts and very fresh files (likely still being saved) alone.
@@ -97,11 +140,17 @@ enum Organizer {
 
             if values?.isDirectory == true {
                 if values?.isPackage == true { return nil } // .app bundles and similar
-                return includeFolders ? PlannedMove(url: url, category: .folders) : nil
+                guard includeFolders else { return nil }
+                if let reason = keepReason(for: url) {
+                    kept.append(KeptFolder(url: url, reason: reason))
+                    return nil
+                }
+                return PlannedMove(url: url, category: .folders)
             }
             return PlannedMove(url: url, category: Category.forFile(url))
         }
         .sorted { $0.url.lastPathComponent.localizedStandardCompare($1.url.lastPathComponent) == .orderedAscending }
+        return (moves, kept.sorted { $0.url.lastPathComponent.localizedStandardCompare($1.url.lastPathComponent) == .orderedAscending })
     }
 
     /// Moves files into `<folder>/<tidy folder>/<category>/`. Returns records for undo.

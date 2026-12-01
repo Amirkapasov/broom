@@ -143,10 +143,13 @@ struct MenuView: View {
     }
 
     private var footer: some View {
-        HStack {
-            Toggle("Auto-name new screenshots", isOn: $state.autoRename)
-                .toggleStyle(.checkbox)
-                .font(.caption)
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Auto-name new screenshots", isOn: $state.autoRename)
+                Toggle("Open at login", isOn: Binding(get: { state.opensAtLogin }, set: { state.setOpensAtLogin($0) }))
+            }
+            .toggleStyle(.checkbox)
+            .font(.caption)
             Spacer()
             Button("Quit") { NSApp.terminate(nil) }
                 .buttonStyle(.borderless)
@@ -204,6 +207,10 @@ struct TidyPreview: View {
                 }
             }
             .frame(maxHeight: 340)
+
+            if !state.tidyKept.isEmpty {
+                KeptFoldersNote(kept: state.tidyKept)
+            }
 
             HStack {
                 Button("Cancel") { state.cancelTidy() }
@@ -279,6 +286,24 @@ struct DuplicatesPreview: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// "Left in place: amir_cap (code project), …" — so nobody wonders where their project went.
+struct KeptFoldersNote: View {
+    let kept: [KeptFolder]
+
+    var body: some View {
+        let shown = kept.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason.rawValue))" }
+        let more = kept.count > 3 ? " and \(kept.count - 3) more" : ""
+        Label {
+            Text("Left in place: " + shown.joined(separator: ", ") + more)
+        } icon: {
+            Image(systemName: "lock.shield")
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .help(kept.map { "\($0.url.lastPathComponent) — \($0.reason.rawValue)" }.joined(separator: "\n"))
     }
 }
 

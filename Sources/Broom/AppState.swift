@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import ServiceManagement
 
 struct Suggestion: Identifiable, Hashable {
     let id = UUID()
@@ -21,6 +22,8 @@ final class AppState: ObservableObject {
     // Tidy: what one click would move, before the user confirms.
     @Published var tidyPlan: [PlannedMove] = []
     @Published var tidySource: URL?
+    /// Folders that stay put during this tidy (code projects, Broom's own folders).
+    @Published var tidyKept: [KeptFolder] = []
     @Published var excludedCategories: Set<Category> = []
     @Published var includeFolders = UserDefaults.standard.bool(forKey: "includeFolders") {
         didSet { UserDefaults.standard.set(includeFolders, forKey: "includeFolders") }
@@ -169,6 +172,20 @@ final class AppState: ObservableObject {
         return history.filter { $0.batch == id }.count
     }
 
+    // MARK: - Open at login
+
+    /// Mirrors the system's login item setting (the user can also change it in System Settings → General → Login Items).
+    @Published var opensAtLogin = SMAppService.mainApp.status == .enabled
+
+    func setOpensAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            lastError = "Couldn't change Open at login: \(error.localizedDescription)"
+        }
+        opensAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
     // MARK: - Duplicates
 
     @Published var duplicateGroups: [DuplicateGroup] = []
@@ -223,11 +240,14 @@ final class AppState: ObservableObject {
     func planTidy(_ folder: URL) {
         tidySource = folder
         excludedCategories = []
-        tidyPlan = Organizer.plan(folder: folder, includeFolders: includeFolders)
+        let survey = Organizer.survey(folder: folder, includeFolders: includeFolders)
+        tidyPlan = survey.moves
+        tidyKept = survey.kept
     }
 
     func cancelTidy() {
         tidyPlan = []
+        tidyKept = []
         tidySource = nil
     }
 

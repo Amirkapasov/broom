@@ -1,5 +1,6 @@
 #!/bin/bash
 # Rebuilds docs/demo.gif (English) and a vertical 1080x1920 promo video (Russian captions).
+# The GIF has a moving camera, so every frame changes: 10 fps / 720 px / 96 colours keeps it near 4 MB.
 # Uses a fake home folder: your real Desktop and Downloads are never touched.
 # Usage: ./scripts/demo/make-demo.sh [vertical-output.mp4]
 set -euo pipefail
@@ -15,7 +16,7 @@ swiftc -O -o "$WORK/demo" scripts/demo/*.swift $(ls Sources/Broom/*.swift | grep
 # Blue accent = default macOS look, regardless of this Mac's accent color setting.
 "$WORK/demo" gif "$WORK/en" -AppleLanguages '(en)' -AppleLocale en_US -AppleAccentColor 4
 ffmpeg -loglevel error -y -framerate 30 -i "$WORK/en/frames/%04d.png" \
-  -vf "fps=15,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=200:stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle" \
+  -vf "fps=10,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" \
   docs/demo.gif
 
 "$WORK/demo" vertical "$WORK/ru" -AppleLanguages '(ru)' -AppleLocale ru_RU -AppleAccentColor 4
