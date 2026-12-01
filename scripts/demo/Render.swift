@@ -46,17 +46,20 @@ func progress(_ t: Double, _ start: Double, _ end: Double) -> Double { clamp((t 
 // MARK: - Text
 
 func drawText(_ text: String, in rect: CGRect, size: CGFloat, weight: NSFont.Weight = .regular,
-              color: NSColor = .white, align: NSTextAlignment = .center, shadow: Bool = false, lines: Int = 0) {
+              color: NSColor = .white, align: NSTextAlignment = .center, shadow: Bool = false, lines: Int = 0,
+              condensed: Bool = false) {
     let para = NSMutableParagraphStyle()
     para.alignment = align
     para.lineBreakMode = lines == 0 ? .byWordWrapping : .byTruncatingMiddle
     var attrs: [NSAttributedString.Key: Any] = [
-        .font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: color, .paragraphStyle: para,
+        .font: condensed ? NSFont.systemFont(ofSize: size, weight: weight, width: .condensed)
+                         : NSFont.systemFont(ofSize: size, weight: weight),
+        .foregroundColor: color, .paragraphStyle: para,
     ]
     if shadow {
         let s = NSShadow()
         s.shadowColor = NSColor.black.withAlphaComponent(0.8)
-        s.shadowBlurRadius = 3
+        s.shadowBlurRadius = condensed ? 10 : 3
         s.shadowOffset = NSSize(width: 0, height: -1)
         attrs[.shadow] = s
     }
@@ -138,7 +141,9 @@ func renderVideo(built: Built, home: URL) {
     let sparkleRect = CGRect(x: wifiRect.minX - 16 - 18, y: 6, width: 18, height: 18)
     let sparkleCenter = CGPoint(x: sparkleRect.midX, y: sparkleRect.midY)
 
-    func panelOrigin(_ image: NSImage) -> CGPoint { CGPoint(x: W - 10 - image.size.width, y: menuBarH + 6) }
+    // In the vertical cut the menu hangs a bit further left, clear of TikTok's right-side buttons.
+    let panelInset: CGFloat = mode == "vertical" ? 130 : 10
+    func panelOrigin(_ image: NSImage) -> CGPoint { CGPoint(x: W - panelInset - image.size.width, y: menuBarH + 6) }
     func target(_ kind: PanelKind) -> CGPoint {
         let o = panelOrigin(built.panels[kind]!)
         return CGPoint(x: o.x + panelTargets[kind]!.x, y: o.y + panelTargets[kind]!.y)
@@ -146,14 +151,14 @@ func renderVideo(built: Built, home: URL) {
 
     // The new folder lands in the first slot not taken by a folder that stays (e.g. "Projects").
     let tidiedSlot = built.before.firstIndex { !$0.isFolder } ?? built.before.count
-    let start = CGPoint(x: 560, y: 470)
+    let start = CGPoint(x: 900, y: 600)
     // Cursor path: (time, position). Linear segments, eased.
     let path: [(Double, CGPoint)] = [
-        (0, start), (1.5, CGPoint(x: 600, y: 440)),
+        (0, start), (1.5, CGPoint(x: 940, y: 560)),
         (2.3, sparkleCenter), (T.clickMenu1 + 0.25, sparkleCenter),
         (3.35, target(.main1)), (T.clickTidyButton + 0.2, target(.main1)),
         (4.6, target(.preview)), (T.clickTidy + 0.1, target(.preview)),
-        (6.4, CGPoint(x: 760, y: 420)), (7.5, CGPoint(x: 770, y: 400)),
+        (6.4, CGPoint(x: 980, y: 520)), (7.5, CGPoint(x: 990, y: 500)),
         (8.2, sparkleCenter), (T.clickMenu2 + 0.2, sparkleCenter),
         (9.15, target(.main2)), (T.clickDupes + 0.2, target(.main2)),
         (10.4, target(.dupes)), (T.clickTrash + 0.2, target(.dupes)),
@@ -328,6 +333,146 @@ func renderVideo(built: Built, home: URL) {
     let endH = vertical ? endCard(width: VW, height: VH, vertical: true) : endCard(width: W, height: H, vertical: false)
     let endImage = NSImage(size: endH.size); endImage.addRepresentation(endH)
 
+    // MARK: Vertical cut (TikTok / Reels)
+    // One accent colour, a camera that never stops moving, punch-ins on clicks,
+    // and two hits: the folder landing and the freed-space number.
+    let accent = NSColor(red: 1, green: 0.84, blue: 0.24, alpha: 1)
+    let landing = T.flyEnd - 0.1
+    let numberIn = T.clickTrash + 0.2
+    let numberHit = numberIn + 0.6
+    let freedValue = Double(built.freed.split(separator: " ").first.map { $0.replacingOccurrences(of: ",", with: ".") } ?? "0") ?? 0
+    let freedUnit = ru ? "МБ" : "MB"
+    func formatFreed(_ v: Double) -> String {
+        let s = String(format: "%.1f", v)
+        return "−" + (ru ? s.replacingOccurrences(of: ".", with: ",") : s) + " " + freedUnit
+    }
+
+    struct Cam { let t: Double; let x: CGFloat; let y: CGFloat; let w: CGFloat }
+    let cams: [Cam] = [
+        Cam(t: 0, x: 1060, y: 400, w: 450), Cam(t: 2.25, x: 1060, y: 400, w: 418),      // slow push on the mess
+        Cam(t: 2.7, x: 965, y: 365, w: 420), Cam(t: 3.45, x: 965, y: 365, w: 410),      // punch-in: menu opens
+        Cam(t: 3.8, x: 990, y: 400, w: 450), Cam(t: 5.25, x: 990, y: 400, w: 440),      // preview (keep Tidy clear of TikTok's buttons)
+        Cam(t: 5.7, x: 1110, y: 320, w: 380), Cam(t: landing, x: 1130, y: 300, w: 345),  // follow icons into the folder
+        Cam(t: 7.7, x: 1080, y: 390, w: 440), Cam(t: 8.25, x: 1070, y: 390, w: 450),     // breathe out: clean desktop
+        Cam(t: 8.7, x: 965, y: 365, w: 420), Cam(t: 9.3, x: 965, y: 365, w: 410),        // menu again
+        Cam(t: 9.7, x: 990, y: 400, w: 450), Cam(t: T.total, x: 990, y: 400, w: 440),    // duplicates
+    ]
+    func camera(_ t: Double) -> CGRect {
+        var a = cams.last!, b = cams.last!
+        for i in 1..<cams.count where t <= cams[i].t { a = cams[i - 1]; b = cams[i]; break }
+        let k = CGFloat(a.t == b.t ? 0 : easeInOut(progress(t, a.t, b.t)))
+        let w = a.w + (b.w - a.w) * k
+        var x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k
+        let h = w * 16 / 9
+        if t >= landing && t < landing + 0.25 {                    // camera shake on the hit
+            let d = CGFloat(1 - progress(t, landing, landing + 0.25))
+            x += CGFloat(sin(t * 95)) * 5 * d
+            y += CGFloat(cos(t * 80)) * 4 * d
+        }
+        x = min(max(x, w / 2), W - w / 2)
+        y = min(max(y, h / 2), H - h / 2)
+        return CGRect(x: x - w / 2, y: y - h / 2, width: w, height: h)
+    }
+
+    // (start, end, small line, BIG line). Kept between 13% and 75% of the height: TikTok's UI covers the rest.
+    let vCaptions: [(Double, Double, String, String)] = ru ? [
+        (-0.2, T.clickMenu1, "это твой рабочий стол? 😩", "28 ФАЙЛОВ"),
+        (T.clickMenu1, T.clickTidyButton, "одна кнопка в", "BROOM 🧹"),
+        (landing, T.clickMenu2, "всё разложено по категориям", "1 ПАПКА ✨"),
+        (T.clickMenu2, T.clickTrash, "а ещё он находит", "ДУБЛИКАТЫ"),
+    ] : [
+        (-0.2, T.clickMenu1, "is this your Desktop? 😩", "28 FILES"),
+        (T.clickMenu1, T.clickTidyButton, "one click in", "BROOM 🧹"),
+        (landing, T.clickMenu2, "sorted by type", "1 FOLDER ✨"),
+        (T.clickMenu2, T.clickTrash, "it also finds", "DUPLICATES"),
+    ]
+
+    /// Draws `body` scaled around `center` (for pop-in animations).
+    func scaled(_ s: CGFloat, around center: CGPoint, _ body: () -> Void) {
+        let cg = NSGraphicsContext.current!.cgContext
+        cg.saveGState()
+        cg.translateBy(x: center.x, y: center.y)
+        cg.scaleBy(x: s, y: s)
+        cg.translateBy(x: -center.x, y: -center.y)
+        body()
+        cg.restoreGState()
+    }
+
+    func flash(_ t: Double, at hit: Double, strength: CGFloat) {
+        guard t >= hit && t < hit + 0.2 else { return }
+        NSColor.white.withAlphaComponent(strength * CGFloat(1 - progress(t, hit, hit + 0.2))).setFill()
+        CGRect(x: 0, y: 0, width: VW, height: VH).fill()
+    }
+
+    func verticalFrame(_ t: Double, endAlpha: CGFloat) -> NSBitmapImageRep {
+        let showNumber = t >= numberIn && endAlpha < 1
+        let frame = (endAlpha >= 1 || showNumber) ? nil : scene(t, gifCaption: false)
+        return withCanvas(width: VW, height: VH) {
+            if let frame {
+                let cam = camera(t)
+                let crop = frame.cgImage!.cropping(to: CGRect(x: cam.minX * 2, y: cam.minY * 2,
+                                                              width: cam.width * 2, height: cam.height * 2))!
+                draw(NSImage(cgImage: crop, size: cam.size), in: CGRect(x: 0, y: 0, width: VW, height: VH))
+
+                // Darken the lower half a little so captions always read.
+                let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [
+                    NSColor.black.withAlphaComponent(0).cgColor, NSColor.black.withAlphaComponent(0.55).cgColor,
+                ] as CFArray, locations: [0, 1])!
+                NSGraphicsContext.current!.cgContext.drawLinearGradient(
+                    g, start: CGPoint(x: 0, y: 470), end: CGPoint(x: 0, y: VH), options: [.drawsAfterEndLocation])
+
+                for (start, end, small, big) in vCaptions where t >= start && t < end {
+                    let k = easeInOut(progress(t, start, start + 0.18))
+                    let center = CGPoint(x: VW * 0.46, y: 650)
+                    scaled(1 + 0.3 * CGFloat(1 - k), around: center) {
+                        // Plate under the caption: a busy background needs a calm text block.
+                        NSColor.black.withAlphaComponent(0.72 * CGFloat(k)).setFill()
+                        NSBezierPath(roundedRect: CGRect(x: 22, y: 586, width: VW * 0.92 - 44, height: 126),
+                                     xRadius: 20, yRadius: 20).fill()
+                        drawText(small, in: CGRect(x: 30, y: 592, width: VW * 0.92 - 60, height: 36),
+                                 size: 23, weight: .semibold, color: .white.withAlphaComponent(CGFloat(k)), shadow: true)
+                        drawText(big, in: CGRect(x: 20, y: 622, width: VW * 0.92 - 40, height: 90),
+                                 size: 66, weight: .black, color: accent.withAlphaComponent(CGFloat(k)),
+                                 shadow: true, condensed: true)
+                    }
+                }
+                flash(t, at: landing, strength: 0.35)
+            }
+
+            if showNumber {
+                NSColor(red: 0.05, green: 0.05, blue: 0.07, alpha: 1).setFill()
+                CGRect(x: 0, y: 0, width: VW, height: VH).fill()
+                let count = easeInOut(progress(t, numberIn, numberHit))
+                let pop = t >= numberHit ? 1 + 0.35 * CGFloat(1 - easeInOut(progress(t, numberHit, numberHit + 0.18))) : 1
+                let shake = t >= numberHit && t < numberHit + 0.25
+                    ? CGFloat(sin(t * 90)) * 6 * CGFloat(1 - progress(t, numberHit, numberHit + 0.25)) : 0
+                drawText(ru ? "освобождено" : "freed up", in: CGRect(x: 20, y: 330, width: VW * 0.92 - 40, height: 40),
+                         size: 26, weight: .semibold, color: .white.withAlphaComponent(0.65))
+                scaled(pop, around: CGPoint(x: VW * 0.46, y: 440)) {
+                    drawText(formatFreed(freedValue * count), in: CGRect(x: 10 + shake, y: 375, width: VW * 0.92 - 20, height: 140),
+                             size: 104, weight: .black, color: accent, condensed: true)
+                }
+                drawText(ru ? "дубликатов → в Корзину 🗑️" : "of duplicates → Trash 🗑️",
+                         in: CGRect(x: 20, y: 520, width: VW * 0.92 - 40, height: 40),
+                         size: 24, weight: .semibold, color: .white)
+                flash(t, at: numberIn, strength: 0.5)
+                flash(t, at: numberHit, strength: 0.3)
+            }
+            if endAlpha > 0 { draw(endImage, in: CGRect(x: 0, y: 0, width: VW, height: VH), alpha: endAlpha) }
+        }
+    }
+
+    // Times of each sound effect, for scripts/demo/sfx.sh
+    if vertical {
+        let sfx: [(String, Double)] = [T.clickMenu1, T.clickTidyButton, T.clickTidy, T.clickMenu2, T.clickDupes, T.clickTrash]
+            .map { ("click", $0) } + [
+            ("pop", 0.0), ("whoosh", T.flyStart), ("boom", landing), ("whoosh", numberIn - 0.1),
+            ("tick", numberIn + 0.1), ("boom", numberHit), ("ding", T.endFadeStart + 0.1),
+        ]
+        let text = sfx.map { "\($0.0) \(String(format: "%.3f", $0.1))" }.joined(separator: "\n") + "\n"
+        try! text.write(to: outDir.appendingPathComponent("sfx.txt"), atomically: true, encoding: .utf8)
+    }
+
     let total = Int(T.total * fps)
     for f in 0..<total {
         let t = Double(f) / fps
@@ -340,25 +485,7 @@ func renderVideo(built: Built, home: URL) {
                 if endAlpha > 0 { draw(endImage, in: CGRect(x: 0, y: 0, width: W, height: H), alpha: endAlpha) }
             }
         } else {
-            let frame = endAlpha >= 1 ? nil : scene(t, gifCaption: false)
-            rep = withCanvas(width: VW, height: VH) {
-                NSColor(red: 0.06, green: 0.06, blue: 0.09, alpha: 1).setFill()
-                CGRect(x: 0, y: 0, width: VW, height: VH).fill()
-                if let frame {
-                    // Zoom into the top-right corner of the screen, where the menu and icons are,
-                    // so Broom's UI is readable on a phone.
-                    let cropX: CGFloat = 830, cropW = W - cropX, cropH: CGFloat = 600
-                    let crop = frame.cgImage!.cropping(to: CGRect(x: cropX * 2, y: 0, width: cropW * 2, height: cropH * 2))!
-                    let sceneH = cropH * VW / cropW
-                    draw(NSImage(cgImage: crop, size: NSSize(width: cropW, height: cropH)),
-                         in: CGRect(x: 0, y: 200, width: VW, height: sceneH))
-                    drawText(caption(t), in: CGRect(x: 20, y: 85, width: VW - 40, height: 110), size: 34, weight: .heavy)
-                    drawText("🧹 Broom · github.com/Amirkapasov/broom",
-                             in: CGRect(x: 20, y: 200 + sceneH + 8, width: VW - 40, height: 24),
-                             size: 13, weight: .semibold, color: .white.withAlphaComponent(0.6))
-                }
-                if endAlpha > 0 { draw(endImage, in: CGRect(x: 0, y: 0, width: VW, height: VH), alpha: endAlpha) }
-            }
+            rep = verticalFrame(t, endAlpha: endAlpha)
         }
         savePNG(rep, framesDir.appendingPathComponent(String(format: "%04d.png", f)))
         if f % 60 == 0 { print("frame \(f)/\(total)") }

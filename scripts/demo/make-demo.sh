@@ -19,8 +19,11 @@ ffmpeg -loglevel error -y -framerate 30 -i "$WORK/en/frames/%04d.png" \
   docs/demo.gif
 
 "$WORK/demo" vertical "$WORK/ru" -AppleLanguages '(ru)' -AppleLocale ru_RU -AppleAccentColor 4
-ffmpeg -loglevel error -y -framerate 30 -i "$WORK/ru/frames/%04d.png" \
-  -vf "scale=1080:1920:flags=lanczos,format=yuv420p" -c:v libx264 -preset slow -crf 17 -movflags +faststart \
+# Synthesized sound effects (clicks, whooshes, hits) timed by the renderer, plus a little film grain.
+scripts/demo/sfx.sh "$WORK/ru/sfx.txt" "$WORK/ru/sfx.wav"
+ffmpeg -loglevel error -y -framerate 30 -i "$WORK/ru/frames/%04d.png" -i "$WORK/ru/sfx.wav" \
+  -vf "scale=1080:1920:flags=lanczos,noise=alls=5:allf=t+u,format=yuv420p" \
+  -c:v libx264 -preset slow -crf 20 -maxrate 14M -bufsize 28M -c:a aac -b:a 192k -shortest -movflags +faststart \
   "$VERTICAL_OUT"
 
 rm -rf "$WORK"
