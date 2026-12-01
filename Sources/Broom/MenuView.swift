@@ -40,10 +40,10 @@ struct MenuView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("🧹 Broom").font(.headline)
+            Text(verbatim: "🧹 Broom").font(.headline)
             Spacer()
-            Label(state.aiStatus == "Apple Intelligence" ? "Apple Intelligence" : "OCR mode",
-                  systemImage: state.aiStatus == "Apple Intelligence" ? "apple.intelligence" : "text.viewfinder")
+            Label(Namer.aiAvailable ? LocalizedStringKey("Apple Intelligence") : "OCR mode",
+                  systemImage: Namer.aiAvailable ? "apple.intelligence" : "text.viewfinder")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .help(state.aiStatus)
@@ -57,7 +57,7 @@ struct MenuView: View {
             TidyButton(title: "Clean up Desktop", symbol: "menubar.dock.rectangle", folder: state.desktop)
             TidyButton(title: "Clean up Downloads", symbol: "arrow.down.circle", folder: state.downloads)
             ForEach(state.customFolders, id: \.self) { url in
-                TidyButton(title: "Clean up \(url.lastPathComponent)", symbol: "folder", folder: url, compact: true)
+                TidyButton(title: "Clean up \(Language.displayName(of: url))", symbol: "folder", folder: url, compact: true)
                     .contextMenu {
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
                         Button("Forget This Folder") { state.forget(url) }
@@ -111,7 +111,10 @@ struct MenuView: View {
                 .controlSize(.small)
             }
             .font(.caption)
-            Text(state.lastAutoTidy ?? "Desktop and Downloads, checked every hour. Folders are never moved.")
+            Group {
+                if let last = state.lastAutoTidy { Text(last) }
+                else { Text("Desktop and Downloads, checked every hour. Folders are never moved.") }
+            }
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .padding(.leading, 20)
@@ -128,7 +131,7 @@ struct MenuView: View {
                 Text("Screenshot names").font(.subheadline.bold())
                 Spacer()
                 let backlog = state.backlogCount
-                Button(backlog > 0 ? "Name \(backlog) screenshots" : "All named ✓") { state.scanBacklog() }
+                Button(backlog > 0 ? "Name \(backlog) screenshots" as LocalizedStringKey : "All named ✓") { state.scanBacklog() }
                     .disabled(backlog == 0)
             }
         } else {
@@ -198,7 +201,7 @@ struct MenuView: View {
 
 struct TidyButton: View {
     @EnvironmentObject var state: AppState
-    let title: String
+    let title: LocalizedStringKey
     let symbol: String
     let folder: URL
     /// Smaller button for folders the user added.
@@ -213,7 +216,7 @@ struct TidyButton: View {
                 Image(systemName: symbol)
                 Text(title)
                 Spacer()
-                Text(count == 0 ? "clean ✨" : "\(count) items")
+                Text(count == 0 ? "clean ✨" : "\(count) items" as LocalizedStringKey)
                     .foregroundStyle(count == 0 ? Color.secondary : Color.primary)
                     .monospacedDigit()
             }
@@ -233,8 +236,9 @@ struct TidyPreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Clean up \(state.tidySource?.lastPathComponent ?? "")").font(.subheadline.bold())
-                Text("Everything goes into one folder: \(state.tidySource?.lastPathComponent ?? "")/\(Organizer.tidyFolderName)")
+                let source = state.tidySource.map(Language.displayName(of:)) ?? ""
+                Text("Clean up \(source)").font(.subheadline.bold())
+                Text("Everything goes into one folder: \(source)/\(Organizer.tidyFolderName)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -334,16 +338,19 @@ struct KeptFoldersNote: View {
     let kept: [KeptFolder]
 
     var body: some View {
-        let shown = kept.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason.rawValue))" }
-        let more = kept.count > 3 ? " and \(kept.count - 3) more" : ""
+        let shown = kept.prefix(3).map { "\($0.url.lastPathComponent) (\($0.reason.label))" }.joined(separator: ", ")
         Label {
-            Text("Left in place: " + shown.joined(separator: ", ") + more)
+            if kept.count > 3 {
+                Text("Left in place: \(shown) and \(kept.count - 3) more")
+            } else {
+                Text("Left in place: \(shown)")
+            }
         } icon: {
             Image(systemName: "lock.shield")
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-        .help(kept.map { "\($0.url.lastPathComponent) — \($0.reason.rawValue)" }.joined(separator: "\n"))
+        .help(kept.map { "\($0.url.lastPathComponent) — \($0.reason.label)" }.joined(separator: "\n"))
     }
 }
 

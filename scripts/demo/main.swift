@@ -172,7 +172,7 @@ func buildPanels(home: URL) -> Built {
     panels[.dupes] = snapshot(PanelChrome(state: state))
 
     state.duplicateGroups = []
-    state.duplicatesMessage = "Freed \(freed) 🎉"
+    state.duplicatesMessage = String(localized: "Freed \(freed) 🎉")
     panels[.main3] = snapshot(PanelChrome(state: state))
     return Built(panels: panels, tidyCount: tidyCount, before: before, tidiedIcon: tidiedIcon, freed: freed,
                  categories: categories, duplicateNames: duplicateNames)

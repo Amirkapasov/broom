@@ -15,8 +15,9 @@ enum Screenshots {
 
     /// Default screenshot name prefixes in common macOS languages and popular tools.
     private static let defaultPrefixes = [
-        "Screenshot ", "Screen Shot ", "Снимок экрана ", "Bildschirmfoto ",
-        "Capture d’écran ", "Captura de pantalla ", "Schermata ", "スクリーンショット ",
+        "Screenshot ", "Screen Shot ", "Снимок экрана ", "Знімок екрана ", "Bildschirmfoto ",
+        "Capture d’écran ", "Captura de pantalla ", "Captura de Tela ", "Schermata ", "Istantanea schermo ",
+        "Ekran Resmi ", "Ekran Görüntüsü ", "Zrzut ekranu ", "截屏", "スクリーンショット ", "스크린샷 ",
         "CleanShot ",
     ]
 

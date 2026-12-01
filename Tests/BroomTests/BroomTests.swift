@@ -279,3 +279,30 @@ struct AutoTidyTests {
         }
     }
 }
+
+@Suite("Languages")
+struct LanguageTests {
+    @Test func followsTheLanguageMacOSActuallyShows() {
+        // Kazakh first, Russian second: macOS shows Russian, so Broom does too.
+        #expect(Language.pick(from: ["kk-KZ", "ru-KZ"]) == "ru")
+        #expect(Language.pick(from: ["de-DE", "en-US"]) == "de")
+        #expect(Language.pick(from: ["pt-BR"]) == "pt-BR")
+        #expect(Language.pick(from: ["zh-Hans-CN"]) == "zh-Hans")
+        #expect(Language.pick(from: ["fi-FI"]) == "en")          // not translated yet → English
+    }
+
+    @Test func everyLanguageNamesEveryFolder() {
+        for language in Language.supported {
+            #expect(!Category.tidyFolderName(in: language).isEmpty)
+            let names = Category.allCases.map { $0.folderName(in: language) }
+            #expect(Set(names).count == names.count, "\(language) has two categories with the same folder name")
+        }
+    }
+
+    @Test func recognisesItsFoldersInAnyLanguage() {
+        for name in ["Разобрано", "Tidied", "Aufgeräumt", "整理済み", "Документы", "Bildschirmfotos", "截屏"] {
+            #expect(Organizer.ownFolderNames.contains(name), "\(name)")
+        }
+        #expect(!Organizer.ownFolderNames.contains("Holiday photos"))
+    }
+}

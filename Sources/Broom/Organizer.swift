@@ -7,29 +7,6 @@ enum Category: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
-    /// First of the user's languages that Broom has names for (e.g. ["kk-KZ", "ru-KZ"] -> Russian).
-    static let russian = Bundle.preferredLocalizations(from: ["en", "ru"], forPreferences: Locale.preferredLanguages).first == "ru"
-
-    /// Folder name inside the tidy folder, in the user's language.
-    var folderName: String { folderName(russian: Self.russian) }
-
-    func folderName(russian: Bool) -> String {
-        switch self {
-        case .screenshots: return russian ? "Скриншоты" : "Screenshots"
-        case .images: return russian ? "Изображения" : "Images"
-        case .videos: return russian ? "Видео" : "Videos"
-        case .audio: return russian ? "Аудио" : "Audio"
-        case .documents: return russian ? "Документы" : "Documents"
-        case .spreadsheets: return russian ? "Таблицы" : "Spreadsheets"
-        case .presentations: return russian ? "Презентации" : "Presentations"
-        case .archives: return russian ? "Архивы" : "Archives"
-        case .installers: return russian ? "Установщики" : "Installers"
-        case .code: return russian ? "Код" : "Code"
-        case .folders: return russian ? "Папки" : "Folders"
-        case .other: return russian ? "Другое" : "Other"
-        }
-    }
-
     var symbol: String {
         switch self {
         case .screenshots: return "camera.viewfinder"
@@ -75,8 +52,14 @@ struct PlannedMove: Identifiable, Hashable, Sendable {
 /// A folder Broom leaves where it is, even with "Also move folders" on.
 struct KeptFolder: Identifiable, Hashable, Sendable {
     enum Reason: String, Sendable {
-        case codeProject = "code project"
-        case broomFolder = "Broom's own folder"
+        case codeProject, broomFolder
+
+        var label: String {
+            switch self {
+            case .codeProject: return String(localized: "code project")
+            case .broomFolder: return String(localized: "Broom's own folder")
+            }
+        }
     }
     let id = UUID()
     let url: URL
@@ -85,15 +68,11 @@ struct KeptFolder: Identifiable, Hashable, Sendable {
 
 enum Organizer {
     /// The one folder everything gets collected into, e.g. ~/Desktop/Разобрано
-    static var tidyFolderName: String {
-        Category.russian ? "Разобрано" : "Tidied"
-    }
+    static var tidyFolderName: String { Category.tidyFolderName(in: Language.current) }
 
     /// Every name Broom ever gives its own folders, in both languages. Moving these would nest
     /// Broom's folders inside each other (e.g. Tidied/Folders/Documents).
-    static let ownFolderNames: Set<String> = Set(
-        ["Разобрано", "Tidied"] + Category.allCases.flatMap { [$0.folderName(russian: true), $0.folderName(russian: false)] }
-    )
+    static let ownFolderNames: Set<String> = Category.allFolderNames
 
     /// Files that mark a folder as a code project. Moving a project breaks its paths, builds and git setup.
     static let projectMarkers: Set<String> = [
@@ -140,7 +119,7 @@ enum Organizer {
 
         let moves = items.compactMap { url -> PlannedMove? in
             let name = url.lastPathComponent
-            guard !["Разобрано", "Tidied"].contains(name),
+            guard !Category.allTidyFolderNames.contains(name),
                   !inProgressExtensions.contains(url.pathExtension.lowercased()) else { return nil }
             let values = try? url.resourceValues(forKeys: Set(keys))
             // Leave shortcuts and very fresh files (likely still being saved) alone.
@@ -185,7 +164,7 @@ enum Organizer {
         let categoryFolders = Set(records.map { $0.to.deletingLastPathComponent() })
         let roots = Set(categoryFolders.map { $0.deletingLastPathComponent() })
         // Only ever delete folders Broom itself creates, never anything else that happens to be empty.
-        let ownNames = Set(Category.allCases.map(\.folderName) + [tidyFolderName])
+        let ownNames = Category.allFolderNames
         for dir in categoryFolders.union(roots).sorted(by: { $0.path.count > $1.path.count }) {
             guard ownNames.contains(dir.lastPathComponent) else { continue }
             let contents = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? ["x"]

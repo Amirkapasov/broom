@@ -139,7 +139,7 @@ final class AppState: ObservableObject {
             known.insert(record.to)
             suggestions.removeAll { $0.id == suggestion.id }
         } catch {
-            lastError = "Couldn't rename \(suggestion.url.lastPathComponent): \(error.localizedDescription)"
+            lastError = String(localized: "Couldn't rename \(suggestion.url.lastPathComponent): \(error.localizedDescription)")
         }
     }
 
@@ -178,7 +178,8 @@ final class AppState: ObservableObject {
         saveHistory()
         Organizer.removeEmptyFolders(around: records)
         if !failed.isEmpty {
-            lastError = "Couldn't put back: \(failed.prefix(3).joined(separator: ", "))\(failed.count > 3 ? "…" : "")"
+            let names = failed.prefix(3).joined(separator: ", ") + (failed.count > 3 ? "…" : "")
+            lastError = String(localized: "Couldn't put back: \(names)")
         }
     }
 
@@ -212,7 +213,7 @@ final class AppState: ObservableObject {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            lastError = "Couldn't change Open at login: \(error.localizedDescription)"
+            lastError = String(localized: "Couldn't change Open at login: \(error.localizedDescription)")
         }
         opensAtLogin = SMAppService.mainApp.status == .enabled
     }
@@ -235,7 +236,7 @@ final class AppState: ObservableObject {
             let groups = await Task.detached(priority: .userInitiated) { Duplicates.scan(folders: folders) }.value
             duplicateGroups = groups
             isScanningDuplicates = false
-            if groups.isEmpty { duplicatesMessage = "No duplicates found ✨" }
+            if groups.isEmpty { duplicatesMessage = String(localized: "No duplicates found ✨") }
         }
     }
 
@@ -258,7 +259,7 @@ final class AppState: ObservableObject {
         }
         saveHistory()
         let freed = ByteCountFormatter.string(fromByteCount: duplicateBytes, countStyle: .file)
-        duplicatesMessage = failed.isEmpty ? "Freed \(freed) 🎉" : "Couldn't move \(failed.count) file(s) to Trash"
+        duplicatesMessage = failed.isEmpty ? String(localized: "Freed \(freed) 🎉") : String(localized: "Couldn't move to Trash: \(failed.count)")
         duplicateGroups = []
     }
 
@@ -312,7 +313,7 @@ final class AppState: ObservableObject {
         // Files moved away are no longer "screenshots waiting for a name" here.
         suggestions.removeAll { s in moves.contains { $0.url == s.url } }
         if !errors.isEmpty {
-            lastError = "Couldn't move \(errors.count) item(s): \(errors.first ?? "")"
+            lastError = String(localized: "Not moved (\(errors.count)): \(errors.first ?? "")")
         }
         cancelTidy()
     }

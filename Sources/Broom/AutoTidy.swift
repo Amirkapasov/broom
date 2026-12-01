@@ -4,7 +4,9 @@ import UserNotifications
 // MARK: - Auto-tidy
 
 extension AppState {
-    static let autoTidyChoices: [(days: Int, label: String)] = [(1, "1 day"), (7, "1 week"), (30, "1 month")]
+    static let autoTidyChoices: [(days: Int, label: String)] = [
+        (1, String(localized: "1 day")), (7, String(localized: "1 week")), (30, String(localized: "1 month")),
+    ]
 
     func startAutoTidyTimer() {
         autoTidyTimer?.invalidate()
@@ -35,10 +37,10 @@ extension AppState {
         suggestions.removeAll { s in moved.contains { $0.from == s.url } }
 
         let time = now.formatted(date: .omitted, time: .shortened)
-        lastAutoTidy = "Last auto-tidy: \(moved.count) file\(moved.count == 1 ? "" : "s"), \(time)"
-        let age = Self.autoTidyChoices.first { $0.days == autoTidyDays }?.label ?? "\(autoTidyDays) days"
-        Notifier.post(title: "Broom tidied \(moved.count) file\(moved.count == 1 ? "" : "s")",
-                      body: "Untouched for \(age), now in \(Organizer.tidyFolderName). Open Broom to undo.")
+        lastAutoTidy = String(localized: "Last auto-tidy: \(moved.count) files, \(time)")
+        let age = Self.autoTidyChoices.first { $0.days == autoTidyDays }?.label ?? String(autoTidyDays)
+        Notifier.post(title: String(localized: "Broom tidied \(moved.count) files"),
+                      body: String(localized: "Untouched for \(age), now in \(Organizer.tidyFolderName). Open Broom to undo."))
         return moved.count
     }
 }
@@ -63,8 +65,8 @@ extension AppState {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.prompt = "Clean Up"
-        panel.message = "Pick a folder. Broom shows what it would move before anything happens."
+        panel.prompt = String(localized: "Clean Up")
+        panel.message = String(localized: "Pick a folder. Broom shows what it would move before anything happens.")
         let handle: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard response == .OK, let url = panel.url else { return }
             self?.cleanUp(url)
@@ -80,7 +82,7 @@ extension AppState {
 
     func cleanUp(_ url: URL) {
         guard !isProtected(url) else {
-            lastError = "Broom won't tidy \(url.path): it's a system or home folder."
+            lastError = String(localized: "Broom won't tidy \(url.path): it's a system or home folder.")
             return
         }
         if url.standardizedFileURL != desktop.standardizedFileURL, url.standardizedFileURL != downloads.standardizedFileURL {

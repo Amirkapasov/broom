@@ -23,10 +23,10 @@ enum Namer {
     static var aiStatus: String {
         switch SystemLanguageModel.default.availability {
         case .available: return "Apple Intelligence"
-        case .unavailable(.deviceNotEligible): return "OCR mode (Mac not eligible for Apple Intelligence)"
-        case .unavailable(.appleIntelligenceNotEnabled): return "OCR mode (turn on Apple Intelligence for smarter names)"
-        case .unavailable(.modelNotReady): return "OCR mode (Apple model is still downloading)"
-        case .unavailable: return "OCR mode"
+        case .unavailable(.deviceNotEligible): return String(localized: "OCR mode (Mac not eligible for Apple Intelligence)")
+        case .unavailable(.appleIntelligenceNotEnabled): return String(localized: "OCR mode (turn on Apple Intelligence for smarter names)")
+        case .unavailable(.modelNotReady): return String(localized: "OCR mode (Apple model is still downloading)")
+        case .unavailable: return String(localized: "OCR mode")
         }
     }
 
